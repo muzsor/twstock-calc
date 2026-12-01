@@ -3,8 +3,9 @@
 // 執行: node tests/sw.test.js
 // 不需安裝任何套件;約 8 秒 (含兩個逾時情境)。
 //
-// 涵蓋:預快取清單、舊快取清除、頁面 network-first (含逾時與離線備援)、
-//       靜態資源 cache-first、選用檔案抓不到不影響安裝、跨域與非 GET 不攔截
+// 涵蓋:預快取清單 (略過 HTTP 快取)、舊快取清除 (不動同網域其他專案)、
+//       頁面 network-first (含逾時、離線、伺服器錯誤備援)、靜態資源 cache-first (只快取自己的檔案)、
+//       選用檔案抓不到不影響安裝、跨域與非 GET 不攔截、其他頁面 (tests.html) 不接管
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -29,13 +30,15 @@ function makeEnv({ missing = [] } = {}) {
   const abs = u => new URL(typeof u === 'string' ? u : u.url, BASE).href;
   const strip = u => { const x = new URL(u); x.search = ''; return x.href; };
   const env = {
-    mode: 'online', delayMs: 0, fetchLog: [], stores,
+    mode: 'online', delayMs: 0, fetchLog: [], cacheModes: [], stores, status: 200, missing: [...missing],
     fetch: async req => {
       const url = typeof req === 'string' ? abs(req) : req.url;
       env.fetchLog.push(url);
+      env.cacheModes.push(typeof req === 'string' ? undefined : req.cache);
       if (env.delayMs) await new Promise(r => setTimeout(r, env.delayMs));
       if (env.mode === 'offline') throw new TypeError('Failed to fetch');
-      if (missing.some(m => url.endsWith(m))) return new FakeResponse('not found', { status: 404 });
+      if (env.missing.some(m => url.endsWith(m))) return new FakeResponse('not found', { status: 404 });
+      if (env.status !== 200) return new FakeResponse('server error', { status: env.status });
       return new FakeResponse('net:' + url);
     },
   };
@@ -43,7 +46,7 @@ function makeEnv({ missing = [] } = {}) {
     if (!stores.has(name)) stores.set(name, new Map());
     const m = stores.get(name);
     const add = async u => {
-      const r = await env.fetch({ url: abs(u), mode: 'no-cors' });
+      const r = await env.fetch(typeof u === 'string' ? { url: abs(u), mode: 'no-cors' } : u);
       if (!r.ok) throw new TypeError('add failed ' + u);
       m.set(abs(u), r);
     };
@@ -79,8 +82,16 @@ function makeEnv({ missing = [] } = {}) {
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
+  // 相對網址以 SW 所在目錄解析 (同瀏覽器);保留 cache 選項供測試檢查
+  class FakeRequest {
+    constructor(u, init = {}) {
+      this.url = new URL(typeof u === 'string' ? u : u.url, BASE).href;
+      this.cache = init.cache; this.method = 'GET'; this.mode = 'no-cors';
+    }
+  }
   const ctx = vm.createContext({
-    self, caches: env.caches, fetch: r => env.fetch(r), Response: FakeResponse, URL, setTimeout, Promise, console,
+    self, caches: env.caches, fetch: r => env.fetch(r), Request: FakeRequest, Response: FakeResponse,
+    URL, Set, setTimeout, Promise, Error, console,
   });
   vm.runInContext(fs.readFileSync(SW_PATH, 'utf8'), ctx);
   env.handlers = handlers;
@@ -105,15 +116,23 @@ const cacheKeys = env => [...(env.stores.get(CACHE) || new Map()).keys()];
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
-test('install 預快取帶 ?v= 的 CSS/JS 與 PNG 圖示,不含 tests.html', async () => {
+test('install 預快取帶 ?v= 的 CSS/JS (含 theme-init.js) 與 PNG 圖示,不含 tests.html', async () => {
   const env = makeEnv();
   await dispatch(env, 'install');
   const keys = cacheKeys(env);
+  assert(keys.includes(BASE + 'theme-init.js?v=' + VERSION), 'theme-init.js?v=');
   assert(keys.includes(BASE + 'styles.css?v=' + VERSION), 'styles.css?v=');
   assert(keys.includes(BASE + 'app.js?v=' + VERSION), 'app.js?v=');
   assert(keys.includes(BASE + 'icons/apple-touch-icon.png'));
   assert(keys.includes(BASE + 'icons/apple-touch-icon-dark.png'));
   assert(!keys.some(k => k.includes('tests.html')));
+});
+
+test('install 一律向伺服器拿檔案 (cache: reload),不用瀏覽器 HTTP 快取裡的舊檔', async () => {
+  const env = makeEnv();
+  await dispatch(env, 'install');
+  assert(env.cacheModes.length > 0);
+  assert(env.cacheModes.every(m => m === 'reload'), JSON.stringify(env.cacheModes));
 });
 
 test('選用檔案 (圖示) 抓不到:仍安裝成功,核心檔案都在', async () => {
@@ -131,12 +150,13 @@ test('核心檔案抓不到:安裝失敗 (繼續用舊版)', async () => {
   await assert.rejects(dispatch(env, 'install'));
 });
 
-test('activate 清掉舊版快取', async () => {
+test('activate 清掉本工具的舊版快取,不動同網域其他專案的快取', async () => {
   const env = makeEnv();
   await (await env.caches.open('twstock-calc-1.0.0')).put('x', new FakeResponse('old'));
+  await (await env.caches.open('other-project-v3')).put('y', new FakeResponse('theirs'));
   await dispatch(env, 'install');
   await dispatch(env, 'activate');
-  assert.deepStrictEqual(await env.caches.keys(), [CACHE]);
+  assert.deepStrictEqual((await env.caches.keys()).sort(), ['other-project-v3', CACHE].sort());
 });
 
 test('線上導覽:network-first 拿到最新頁面並更新快取', async () => {
@@ -155,6 +175,30 @@ test('離線導覽:退回快取頁面 (網址帶 query 也找得到)', async () 
   env.mode = 'offline';
   const { r } = await dispatch(env, 'fetch', nav('./?utm=x'));
   assert.strictEqual(r.body, 'net:' + BASE);
+});
+
+test('伺服器回 404 / 5xx (部署中、服務中斷):有快取就用快取頁面', async () => {
+  const env = makeEnv();
+  await dispatch(env, 'install');
+  env.status = 503;
+  const { r } = await dispatch(env, 'fetch', nav('./'));
+  assert.strictEqual(r.body, 'net:' + BASE);
+});
+
+test('網址帶不同參數開啟:首頁只存一份,不會越存越多', async () => {
+  const env = makeEnv();
+  await dispatch(env, 'install');
+  const before = cacheKeys(env).length;
+  await dispatch(env, 'fetch', nav('./?fbclid=1'));
+  await dispatch(env, 'fetch', nav('./?openExternalBrowser=1'));
+  await new Promise(res => setTimeout(res, 10));
+  assert.strictEqual(cacheKeys(env).length, before);
+  assert(!cacheKeys(env).some(k => k.includes('?fbclid') || k.includes('?openExternalBrowser')));
+});
+
+test('同網域的其他頁面 (tests.html) 不接管', async () => {
+  const env = makeEnv();
+  assert.strictEqual(await dispatch(env, 'fetch', nav('./tests.html')), null);
 });
 
 test('離線且完全沒快取:回 Response.error 而不是拋例外', async () => {
@@ -190,12 +234,24 @@ test('靜態資源 cache-first:命中快取不發網路請求', async () => {
   assert.strictEqual(env.fetchLog.length, 0);
 });
 
-test('靜態資源未命中:抓網路並寫入快取', async () => {
+test('自己的檔案未命中 (安裝時沒抓到的圖示):抓網路並補進快取', async () => {
+  const env = makeEnv({ missing: ['icons/icon-512.png'] });
+  await dispatch(env, 'install');
+  assert(!cacheKeys(env).includes(BASE + 'icons/icon-512.png'));
+  env.missing.length = 0;   // 之後伺服器上有這個檔案了
+  const { r } = await dispatch(env, 'fetch', get('./icons/icon-512.png'));
+  assert.strictEqual(r.body, 'net:' + BASE + 'icons/icon-512.png');
+  await new Promise(res => setTimeout(res, 10));
+  assert(cacheKeys(env).includes(BASE + 'icons/icon-512.png'));
+});
+
+test('其他檔案 (截圖等) 照常連網,但不寫入快取', async () => {
   const env = makeEnv();
   await dispatch(env, 'install');
-  await dispatch(env, 'fetch', get('./docs/screenshot-dark.png'));
+  const { r } = await dispatch(env, 'fetch', get('./docs/screenshot-dark.png'));
+  assert.strictEqual(r.body, 'net:' + BASE + 'docs/screenshot-dark.png');
   await new Promise(res => setTimeout(res, 10));
-  assert(await (await env.caches.open(CACHE)).match(BASE + 'docs/screenshot-dark.png'));
+  assert(!(await (await env.caches.open(CACHE)).match(BASE + 'docs/screenshot-dark.png')));
 });
 
 test('跨域與非 GET 請求不攔截', async () => {

@@ -5,7 +5,7 @@
 <h1 align="center">📈 台股交易計算機</h1>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.5.0-blue.svg" alt="version 1.5.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.6.0-blue.svg" alt="version 1.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license MIT"></a>
   <a href="#%EF%B8%8F-開發"><img src="https://img.shields.io/badge/PWA-ready-success.svg" alt="PWA ready"></a>
 </p>
@@ -50,10 +50,11 @@
 跨模式共用的東西：
 
 - 🎨 三種主題(跟隨系統 / 淺色 / 深色)，點右上角單一圖示按鈕循環切換，選擇會記憶下來
-- 💾 設定全部 per-origin 存在 localStorage，重整或重開瀏覽器後接續上次的試算
+- 💾 輸入全部存在這台裝置的瀏覽器 (localStorage)，重整或重開後接續上次的試算；頁尾可一鍵清除
 - 📱 PWA — 首次造訪後完全離線可用，可加到主畫面變獨立 app
 - 👆 手機最佳化 — 底部結果列、一鍵分享結果、44px 觸控目標，支援 iPhone 動態島與深色主畫面圖示
-- ⌨️ 完整鍵盤可訪問 + ARIA + 數字欄位可滾輪微調
+- ⌨️ 完整鍵盤可訪問 + ARIA + 數字欄位可滾輪微調；支援系統「減少動態效果」
+- 🔢 數字欄位點一下就全選、直接打字取代；只收數字，貼上「600,000」也行；超出範圍會自動調整並提示
 
 ---
 
@@ -65,11 +66,12 @@
 
 做多時看到「買進列表」，做空時自動改成「回補列表」，並可選擇做空方式（融券／借券；現股當沖的先賣後買不收借券費）。其餘輸入兩個方向共用：
 
-- 證交稅率：**一般股票 (0.3%) / ETF (0.1%) / 現股當沖 (0.15%) / 免稅**
+- 證交稅率：**一般股票（0.3%）/ ETF（0.1%）/ 現股當沖（0.15%）/ 免稅**
 - 多筆加碼/回補 **1~10 筆**，每筆獨立輸入價格與數量，共用全域折扣/證交稅率，自動算加權平均成本
-- 手續費折扣自訂(快速選項：原價 / 6 / 5 / 3.8 / 2.8 折)、最低手續費自訂(預設 20 元)
+- 手續費折扣自訂(快速選項：原價 / 6 / 5 / 3.8 / 2.8 折；直接輸入 6 會換算為 0.6)、最低手續費自訂(預設 20 元)
+- 刪除買進紀錄、重置預設都可以在提示中「復原」
 - 借券費：**融券** = 賣出金額 × 費率（預設 0.08%，賣出時一次收取）；**借券 (SBL)** = 賣出金額 × 年化費率 × 借券天數 / 365（預設年化 1%）
-- **快速設定價格** — 一鍵把賣價或回補價設為「損益兩平價」，或依任意「目標報酬率」反推（目標報酬可用 ± 切換正負）
+- **快速設定價格** — 一鍵把賣價或回補價設為「損益兩平價」，或依任意「目標報酬率」反推（目標報酬可用 ± 切換正負，按 Enter 直接套用）。設定的價格符合升降單位，且照這個價格成交確實達標；做空有多筆回補時無法決定要改哪一筆，按鈕會停用
 
 <details>
 <summary>📋 詳細試算分頁顯示哪些東西</summary>
@@ -78,19 +80,20 @@
 
 賣出側(做空時稱「放空」)：成交金額、手續費、證交稅、借券費(僅融券／借券做空)、淨收入、每股實際淨收入。
 
-底部結論區：損益、報酬率(含 ±10% 視覺化進度條，紅綠依台股慣例)、損益兩平價、總交易成本。
+底部結論區：損益、報酬率(含 ±10% 視覺化進度條，紅綠依台股慣例；剛好打平時不套色)、損益兩平價(可掛單、且照這個價格成交不會虧的價位)、總交易成本。
 
 </details>
 
 <details>
 <summary>📊 區間試算分頁怎麼用</summary>
 
-以**賣出價(做多)** 或 **回補價(做空)** 為中心，上下展開損益試算表。範圍預設 ±5 個升降單位(11 列)，齒輪 popover 內可切 ±5 / ±10 / ±20。
+以**賣出價格(做多)** 或 **回補價格(做空；多筆回補時為平均回補價)** 為中心，上下展開損益試算表。範圍預設 ±5 個升降單位(11 列)，齒輪 popover 內可切 ±5 / ±10 / ±20；跨越 10 / 50 / 100 / 500 / 1,000 元級距時升降單位跟著改變，每一列都是合法價位。
 
 - 摘要列出固定側金額(買進總成本 / 放空淨收入)、損益兩平價、目前賣價(或回補價)的損益
 - 中心列用金色高亮，正/負損益以台股慣例上紅下綠
 - 切換證交稅率/折扣/方向/做空方式時表格立即重算
-- 與詳細試算共用同一套計算，中心列損益必然等於詳細試算分頁的結果
+- 與詳細試算共用同一個計算函式 (`calcTrade`)，中心列損益必然等於詳細試算分頁的結果 (多筆回補時各筆分開計手續費)
+- 低價股往下展開到最小價位就停止，不會出現 0 元或重複的列
 
 </details>
 
@@ -157,24 +160,26 @@
 <details>
 <summary>📐 損益兩平價反推</summary>
 
-當賣方手續費按比例計算大於最低手續費時：
+先用公式估算 (賣方手續費按比例計算大於最低手續費時)：
 
 - **做多**：`breakeven = totalCost / (shares × (1 − feeRate × discount − taxRate))`
 - **做空**：`breakeven = netSell / (shares × (1 + feeRate × discount))`
 
 若按比例會低於最低手續費，改用 `minFee` 反推。
 
+再從估算值附近逐檔確認 (`solveTargetPrice`)：以實際的完整計算 (手續費與稅無條件捨去、最低手續費、多筆各自計費) 找出**做多最低、做空最高、且損益 ≥ 0 的合法價位**。畫面顯示與「設為損益兩平價」都用這個價位，照著掛單不會差 1 元。目標報酬價同理。
+
 </details>
 
 <details>
 <summary>📊 區間試算公式</summary>
 
-每一列都使用與詳細試算相同的完整公式(雙邊手續費 + 證交稅 + 借券費)，只是讓「變動側」的價格隨著表格列上下移動：
+每一列都使用與詳細試算相同的計算函式 (`calcTrade`，雙邊手續費 + 證交稅 + 借券費)，只是讓「變動側」的價格隨著表格列上下移動：
 
-- **做多**：固定買進價，變動賣出價(中心 = `sellPrice`)
-- **做空**：固定放空價，變動回補價(中心 = 平均回補價)
+- **做多**：固定買進價，變動賣出價(中心 = 目前的賣出價格)
+- **做空**：固定放空價，變動回補價(各筆回補都以該列價格成交、各自計手續費；中心 = 目前的回補條件，價格欄顯示平均回補價)
 
-由於共用公式，中心列的損益會等於詳細試算分頁的結果。
+中心列直接取詳細試算的結果；其他列以 `tickUp` / `tickDown` 逐檔取合法價位。
 
 </details>
 
@@ -225,7 +230,8 @@
 
 | 檔案 | 用途 |
 |---|---|
-| `index.html` | 結構標記與 `<head>` 內 FOUC 防止 inline script(設定 `data-theme` / `data-app-mode`) |
+| `index.html` | 結構標記(沒有任何內嵌程式或 `style` 屬性，CSP 不需 `unsafe-inline`) |
+| `theme-init.js` | 在 `<head>` 同步載入、早於 CSS 套用主題與模式(防 FOUC)，並阻擋其他網站以 iframe 嵌入 |
 | `styles.css` | 所有樣式 |
 | `app.js` | 主應用邏輯：純計算函數、UI 渲染、事件、持久化、PWA 註冊 |
 | `sw.js` | Service Worker(頁面 network-first、靜態資源 cache-first，同源限定) |
@@ -233,7 +239,27 @@
 | `icons/` | App 圖示:SVG、PNG(192 / 512 / maskable)與 iOS 主畫面圖示(淺色 / 深色) |
 | `tests.html` | 計算邏輯單元測試(iframe 載入 `index.html`，讀 `window.__calc`) |
 | `tests/sw.test.js` | Service Worker 測試(Node 執行) |
+| `tests/version.test.js` | 版本號一致性檢查(Node 執行) |
 | `docs/` | README 預覽截圖 |
+
+<details>
+<summary>🎨 顏色語意</summary>
+
+全站同一種意思用同一種顏色(定義在 `styles.css` 開頭)，新增元件請照這張表：
+
+| 顏色 | 意思 | 例子 |
+|---|---|---|
+| 紅 | 獲利(台股紅漲) | 損益、報酬率、區間試算 |
+| 綠 | 虧損(台股綠跌)；打平不套色 | 同上 |
+| 紅 | 錯誤、無法復原的動作 | 欄位錯誤、錯誤提示、「確定重置」「清除資料」按鈕、「此動作無法復原」 |
+| 橘 | 需要留意但可以繼續 | 數值被自動調整、數量未換算、費率超出常見範圍、法規到期提醒 |
+| 藍 | 提示與資訊、連結、目前選取、主要按鈕 | 一般提示氣泡、「重置後可按復原」、目前模式 / 分頁、「複製結果」 |
+| 金 | 重點金額與目前位置 | 實領現金、區間試算中心列 |
+| 灰 | 一般說明 | 欄位說明、頁尾 |
+
+綠色在本工具代表虧損，所以提示氣泡不用綠色。
+
+</details>
 
 <details>
 <summary>🚀 本機啟動</summary>
@@ -264,8 +290,8 @@ python -m http.server 8765
 <summary>🔢 版本管理</summary>
 
 - 版本號採 [Semantic Versioning](https://semver.org/lang/zh-TW/)，變更記錄於 [CHANGELOG.md](CHANGELOG.md)
-- 改版需：① 更新 `app.js` 的 `const APP_VERSION`，② 同步 `index.html` 內兩處 `?v=` query(`styles.css?v=` 與 `app.js?v=`)，③ 更新 README 開頭的版本徽章
-- SW 偵測到版本變動會自動清舊 cache + 立即接管
+- 改版需：① 更新 `app.js` 的 `const APP_VERSION`，② 同步 `index.html` 內三處 `?v=` query(`theme-init.js?v=`、`styles.css?v=` 與 `app.js?v=`)，③ 更新 README 開頭的版本徽章與 CHANGELOG；改完執行 `node tests/version.test.js` 確認四處一致
+- SW 偵測到版本變動時，安裝階段一次下載全部核心檔案 (略過瀏覽器 HTTP 快取)，全部成功才接管並清掉本工具的舊快取；頁面若仍是舊版，會提示「重新整理」
 - footer 右下顯示當前版本號
 - **每年檢查法規參數**：稅制年度與級距、健保補充保費率與起徵點、現股當沖減稅期限都集中在 `app.js` 開頭的 `RULES` 與其下方常數，頁面說明會自動帶入；當沖減稅過期時頁面會顯示提醒
 
@@ -279,15 +305,18 @@ python -m http.server 8765
 測試透過 `<iframe>` 載入 `index.html`，讀取 `window.__calc` 暴露的純函數來驗證計算邏輯：
 
 - **交易**：`fmtMoney` / `calcFee` / `calcSide` / `calcMultiBuy` / `calcBorrowEffRate` / `calcShortBorrowRate` / `calcBreakeven` / `calcTargetPrice` / `snapPriceToTick` / `getTickSize` / `calcScenarioProfit`
+- **畫面實際使用的交易計算**：`calcTrade` / `tradeAtPrice` / `solveTargetPrice`(隨機數百組驗證兩平價合法、不虧、且是最佳價位) / `buildRangeRows` / `tickUp` / `tickDown`
+- **輸入與存檔**：`cleanNum`(打字 / 貼上過濾) / `cleanStoredNum`(讀回存檔的檢查)
 - **除權息**：`calcExDividendPrice` / `calcCashDividendIncome` / `calcStockDividendShares` / `calcFillDividendGain` / `calcDividendYield` / `calcCostReduction` / `calcProgressiveTax` / `calcDividendTax`
 - **法規參數**：`isDaytradeHalfTaxExpired`(現股當沖減稅期限判斷)
 
 UI 互動部分(reset / copy / snap 按鈕、localStorage 持久化、滾輪、方向切換、Tab 切換、證交稅率按鈕、做空方式切換、模式切換)需手動驗證。
 
-Service Worker 另有 Node 測試(不需安裝套件，約 8 秒)：
+Service Worker 與版本號另有 Node 測試(不需安裝套件，約 8 秒)：
 
 ```bash
 node tests/sw.test.js
+node tests/version.test.js
 ```
 
 </details>
@@ -301,9 +330,11 @@ node tests/sw.test.js
 - 🚫 沒有任何 fetch / XHR / WebSocket — 計算結果不離開瀏覽器
 - 🚫 沒有 analytics、tracking、cookies
 - 🚫 沒有第三方 CDN 依賴(連 favicon 都是 inline SVG)
-- 🚫 Service Worker 只快取本地資源(`index.html` / `styles.css` / `app.js` / `manifest.json` / `icons/` 內圖示)，**跨域請求一律跳過、不代理**
+- 🚫 Service Worker 只快取本工具自己的檔案(`index.html` / `theme-init.js` / `styles.css` / `app.js` / `manifest.json` / `icons/` 內圖示)，**跨域請求一律跳過、不代理**
+- 🛡️ CSP 只允許同網域的程式與樣式檔案，不允許任何內嵌程式碼；外部連結不送出來源網址 (`no-referrer`)
 - 📤 手機上的「分享結果」由系統分享面板處理，本工具本身不發任何網路請求
-- ✅ localStorage 是 per-origin，使用者輸入只存在自己的瀏覽器
+- ✅ 使用者輸入只存在自己的瀏覽器 (localStorage，鍵名皆以 `twStockCalc.` 開頭)；頁尾「清除此裝置上的資料」可一次刪除全部
+- ℹ️ GitHub Pages 上，同一個帳號的所有專案頁面共用同一個網域 (`<帳號>.github.io`)，瀏覽器儲存空間也在這個網域底下共用。本工具不存任何帳號或身分資料，但若在意，用完可按「清除此裝置上的資料」
 
 ---
 

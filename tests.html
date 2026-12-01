@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 開發用測試頁:不讓搜尋引擎收錄 -->
+<meta name="robots" content="noindex, nofollow">
 <title>Calculator 單元測試</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -59,7 +61,7 @@
 </head>
 <body>
 <h1>Calculator 單元測試</h1>
-<div class="subtitle">驗證 index.html 中的純計算函數 (fmtMoney / calcFee / calcSide / calcBreakeven / calcTargetPrice / snapPriceToTick / getTickSize / calcScenarioProfit / calcMultiBuy / calcBorrowEffRate / calcShortBorrowRate / calcExDividendPrice / calcCashDividendIncome / calcStockDividendShares / calcFillDividendGain / calcDividendYield / calcCostReduction / calcProgressiveTax / calcDividendTax / isDaytradeHalfTaxExpired)</div>
+<div class="subtitle">驗證 index.html 中的純計算函數 (fmtMoney / calcFee / calcSide / calcBreakeven / calcTargetPrice / snapPriceToTick / getTickSize / calcScenarioProfit / calcMultiBuy / calcBorrowEffRate / calcShortBorrowRate / calcExDividendPrice / calcCashDividendIncome / calcStockDividendShares / calcFillDividendGain / calcDividendYield / calcCostReduction / calcProgressiveTax / calcDividendTax / isDaytradeHalfTaxExpired；畫面實際使用的 calcTrade / solveTargetPrice / buildRangeRows / tickUp / tickDown；輸入規則 cleanNum / cleanStoredNum)</div>
 <div id="summary" class="summary loading">載入中…</div>
 <table>
   <thead>
@@ -814,6 +816,157 @@
       assert('8M:B 840,000', r.methodB.netTax, 840000, { approx: true, tol: 1e-6 });
     }
     assert('0 股利 → 兩方案皆 0', calcDividendTax(0, 500000).methodA.netTax, 0);
+
+    runTradeTests(C);
+  }
+
+  // ============================================================
+  // v1.6.0:畫面實際使用的交易計算 (詳細試算 / 區間試算 / 損益兩平 / 目標價) 與輸入規則
+  // ============================================================
+  function runTradeTests(C) {
+    const { calcTrade, tradeAtPrice, solveTargetPrice, buildRangeRows, tickUp, tickDown,
+            getTickSize, cleanNum, cleanStoredNum, FIELD_RULES, dividendFlags } = C;
+    const base = (o) => Object.assign({
+      entries: [{ price: 100, qty: 1 }], sellPrice: 110, sharesPerUnit: 1000, discount: 1, minFee: 20,
+      taxRate: 0.003, borrowEffRate: 0, productType: 'stock', dir: 'long',
+    }, o);
+    const validTick = (p, pt) => {
+      const t = getTickSize(p, pt);
+      return Math.abs(Math.round(p / t) * t - p) < 1e-9;
+    };
+
+    group('tickUp / tickDown — 逐檔取合法價位 (跨級距時升降單位跟著變)');
+    assert('99.9 往上 → 100', tickUp(99.9, 'stock'), 100);
+    assert('100 往上 → 100.5', tickUp(100, 'stock'), 100.5);
+    assert('100 往下 → 99.9 (不是 99.5)', tickDown(100, 'stock'), 99.9);
+    assert('100.3 (不合法) 往上 → 100.5', tickUp(100.3, 'stock'), 100.5);
+    assert('100.3 (不合法) 往下 → 100', tickDown(100.3, 'stock'), 100);
+    assert('10 往下 → 9.99', tickDown(10, 'stock'), 9.99);
+    assert('500 往下 → 499.5', tickDown(500, 'stock'), 499.5);
+    assert('1000 往上 → 1005', tickUp(1000, 'stock'), 1005);
+    assert('ETF 50 往下 → 49.99', tickDown(50, 'etf'), 49.99);
+    assert('0.01 往下 → 0 (不再往下)', tickDown(0.01, 'stock'), 0);
+
+    group('calcTrade — 與單筆 calcScenarioProfit 一致');
+    {
+      const t = calcTrade(base());
+      assert('100→110 1 張:損益 9,372', t.profit, 9372);
+      assert('報酬率基準 = 買進總成本', t.basis, 100142);
+    }
+
+    group('損益兩平價 — 顯示 / 設定的價格照著成交不會虧');
+    {
+      // 原本:10.28 買 1 張,公式值 10.351 四捨五入顯示 10.35,照這個價格賣出虧 1 元
+      // 10～50 元的升降單位是 0.05,10.35 之上的合法價位是 10.40
+      const tr = base({ entries: [{ price: 10.28, qty: 1 }], sellPrice: 10.28 });
+      const be = solveTargetPrice(tr, 'long', 0);
+      assert('10.28 買進:損益兩平賣價 = 10.40', be, 10.4);
+      assert('10.40 賣出損益 ≥ 0', tradeAtPrice(tr, 'long', be).profit >= 0, true);
+      assert('低一檔 10.35 會虧 (原本顯示的價格)', tradeAtPrice(tr, 'long', 10.35).profit < 0, true);
+    }
+    {
+      // 隨機:做多兩平價永遠是「最低」且不虧的合法價位
+      let bad = 0;
+      for (let i = 0; i < 300; i++) {
+        const price = Math.round((1 + Math.random() * 900) * 100) / 100;
+        const tr = base({ entries: [{ price, qty: 1 + Math.floor(Math.random() * 5) }],
+                          discount: [1, 0.6, 0.28][i % 3], sellPrice: price });
+        const be = solveTargetPrice(tr, 'long', 0);
+        if (!(be > 0) || !validTick(be, 'stock') || tradeAtPrice(tr, 'long', be).profit < 0
+            || tradeAtPrice(tr, 'long', tickDown(be, 'stock')).profit >= 0) bad++;
+      }
+      assert('隨機 300 組做多:兩平價合法、不虧、且是最低價', bad, 0);
+    }
+    {
+      // 隨機:做空兩平回補價永遠是「最高」且不虧的合法價位
+      let bad = 0;
+      for (let i = 0; i < 300; i++) {
+        const sell = Math.round((5 + Math.random() * 900) * 100) / 100;
+        const tr = base({ dir: 'short', entries: [{ price: sell, qty: 2 }], sellPrice: sell, borrowEffRate: 0.0008 });
+        const be = solveTargetPrice(tr, 'short', 0);
+        if (!(be > 0) || !validTick(be, 'stock') || tradeAtPrice(tr, 'short', be).profit < 0
+            || tradeAtPrice(tr, 'short', tickUp(be, 'stock')).profit >= 0) bad++;
+      }
+      assert('隨機 300 組做空:兩平回補價合法、不虧、且是最高價', bad, 0);
+    }
+    {
+      const tr = base();
+      const p = solveTargetPrice(tr, 'long', 5);
+      const r = tradeAtPrice(tr, 'long', p);
+      assert('目標 5%:達到 5%', r.returnRate >= 5, true);
+      assert('目標 5%:低一檔就達不到', tradeAtPrice(tr, 'long', tickDown(p, 'stock')).returnRate < 5, true);
+      assert('做空目標報酬做不到 (要求 > 100%) → 0', solveTargetPrice(base({ dir: 'short' }), 'short', 150), 0);
+    }
+
+    group('區間試算 — 中心列 = 詳細試算;價位合法;不出現 0 元');
+    {
+      // 做空、兩筆回補:原本中心列用平均價 + 單筆手續費,與詳細試算差 20 元
+      const tr = base({ dir: 'short', sharesPerUnit: 1, sellPrice: 110,
+                        entries: [{ price: 100, qty: 10 }, { price: 95, qty: 10 }] });
+      const detail = calcTrade(tr);
+      const rows = buildRangeRows(tr, detail, 'short', 5);
+      const center = rows.find(r => r.isCenter);
+      assert('做空兩筆:中心列損益 = 詳細試算', center.profit, detail.profit);
+      assert('做空兩筆:中心列價格 = 平均回補價 97.5', center.price, 97.5);
+    }
+    {
+      // 做空、有一筆回補價格還沒填:其他列也不能把這一筆算進去 (原本中心列 1,000 股、其他列 2,000 股)
+      const tr = base({ dir: 'short', sellPrice: 110, borrowEffRate: 0.0008,
+                        entries: [{ price: 100, qty: 1 }, { price: 0, qty: 1 }] });
+      const detail = calcTrade(tr);
+      const rows = buildRangeRows(tr, detail, 'short', 2);
+      const near = tradeAtPrice(tr, 'short', 100);
+      assert('未填價格的那筆不計入:鄰近列與中心列股數相同', near.shares, detail.shares);
+      assert('回補價 = 第 1 筆價格的那一列 = 中心列損益', near.profit, detail.profit);
+      assert('各列損益隨回補價單調變化 (不會突然跳一倍)',
+        rows.every((r, i) => i === 0 || rows[i - 1].profit <= r.profit), true);
+    }
+    {
+      const tr = base({ sellPrice: 99.9 });
+      const rows = buildRangeRows(tr, calcTrade(tr), 'long', 5);
+      assert('中心 99.9:上方第一列 100', rows[4].price, 100);
+      assert('中心 99.9:上方第二列 100.5 (跨級距)', rows[3].price, 100.5);
+      assert('所有非中心列都是合法價位', rows.filter(r => !r.isCenter).every(r => validTick(r.price, 'stock')), true);
+      assert('由高到低排列', rows.every((r, i) => i === 0 || rows[i - 1].price > r.price), true);
+    }
+    {
+      const tr = base({ entries: [{ price: 0.05, qty: 1 }], sellPrice: 0.03 });
+      const rows = buildRangeRows(tr, calcTrade(tr), 'long', 5);
+      assert('中心 0.03:下方只到 0.01,不出現 0 元', rows.every(r => r.price > 0), true);
+      assert('中心 0.03:共 5 + 1 + 2 = 8 列', rows.length, 8);
+    }
+
+    group('cleanNum — 打字 / 貼上只留數字');
+    const sell = FIELD_RULES.sellPrice, qty = FIELD_RULES['buy-entry-qty'], tgt = FIELD_RULES.targetReturn;
+    assert('貼上 "600,000" → "600000"', cleanNum('600,000', qty), '600000');
+    assert('"1,234.5" → "1234.5"', cleanNum('1,234.5', sell), '1234.5');
+    assert('兩個小數點只留第一個', cleanNum('1.2.3', sell), '1.23');
+    // 整數欄位保留小數點 (離開欄位時才取整數並提示),不會把 1.5 變成 15、1,000.00 變成 100000
+    assert('整數欄位:1.5 不會變成 15', cleanNum('1.5', qty), '1.5');
+    assert('整數欄位:貼上 "1,000.00" → "1000.00" (不會放大 100 倍)', cleanNum('1,000.00', qty), '1000.00');
+    assert('"1e3" 的 e 會被拿掉', cleanNum('1e3', sell), '13');
+    assert('一般欄位不收負號', cleanNum('-5', sell), '5');
+    assert('目標報酬可輸入負號', cleanNum('-5.5', tgt), '-5.5');
+    assert('全形數字轉半形', cleanNum('１２３．５', sell), '123.5');
+
+    group('cleanStoredNum — 讀回存檔時的檢查');
+    assert('存成 6 的折數 → 不採用 (null)', cleanStoredNum('6', FIELD_RULES.discount), null);
+    assert('輸入到一半存成 0 的折數 → 不採用 (低於下限 0.01)', cleanStoredNum('0', FIELD_RULES.discount), null);
+    assert('數量存成 0 → 不採用 (低於下限 1)', cleanStoredNum('0', FIELD_RULES['buy-entry-qty']), null);
+    assert('0.6 折數 → "0.6"', cleanStoredNum('0.6', FIELD_RULES.discount), '0.6');
+    assert('非數字 → null', cleanStoredNum('abc', FIELD_RULES.minFee), null);
+    assert('Infinity → null', cleanStoredNum('Infinity', FIELD_RULES.sellPrice), null);
+    assert('整數欄位存成 1.5 → null', cleanStoredNum('1.5', FIELD_RULES.dividendShares), null);
+    assert('目標報酬 -20 → "-20"', cleanStoredNum('-20', tgt), '-20');
+
+
+    group('dividendFlags — 畫面與複製報告的顯示條件一致');
+    {
+      const r = { prePrice: 50, cashDividend: 0, stockDividend: 0, totalShares: 1000, dividendBuyCost: 0,
+                  cashIncome: { healthIns: 0, stockGross: 0 } };
+      assert('沒有股利 → 不顯示參考價 / 填權息', dividendFlags(r).hasRef, false);
+      assert('有現金股利 → 顯示', dividendFlags(Object.assign({}, r, { cashDividend: 1 })).hasRef, true);
+    }
   }
 
   function render() {

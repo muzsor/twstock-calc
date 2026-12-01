@@ -1,6 +1,15 @@
   /* ============================================================
      Theme tokens — light is default, dark overrides via [data-theme="dark"]
      台股紅漲綠跌色保留在兩個主題中
+
+     顏色語意 (全站一致,新增元件請照這張表選色):
+       紅  --profit-*        獲利 (台股慣例紅漲)
+       綠  --loss-*          虧損 (台股慣例綠跌);打平不套色
+       紅  --err-color / --danger-bg   錯誤、無法復原的動作 (確定重置、清除資料)
+       橘  --warn-color / --warn-bg    需要留意但可繼續 (數值被自動調整、法規到期、費率超出常見範圍)
+       藍  --text-primary / --bg-primary  提示與資訊、可點的連結、目前選取的項目、主要按鈕
+       金  --money-* / --center-price  重點金額與目前位置 (實領現金、區間試算中心列)
+       灰  --text-help / --text-faint  一般說明
      ============================================================ */
   :root {
     --bg-page: #f5f5f5;
@@ -14,8 +23,12 @@
     --bg-btn-hover: #fafafa;   /* 滑鼠移上只微微變灰,不要接近輸入框的 #f1f1f1;主要靠外框加深表示 hover */
     --bg-btn-active: #111111;
     --bg-btn-active-hover: #333333;
-    --bg-primary: #2563eb;          /* blue-600 — 主要動作按鈕 */
+    --bg-primary: #2563eb;          /* blue-600 — 主要動作按鈕 (白字 5.2:1) */
     --bg-primary-hover: #1d4ed8;    /* blue-700 */
+    --text-primary: #2563eb;        /* 藍色文字 (目前模式、連結);對白底 5.2:1 */
+    --focus-outline: #2563eb;       /* 鍵盤焦點框;對卡片與按鈕都 ≥ 3:1 */
+    --danger-bg: #d4302a;           /* 破壞性動作按鈕 (確定重置、清除資料)、錯誤提示;白字 4.9:1 */
+    --warn-bg: #b45309;             /* 需要留意的提示氣泡;白字 5.0:1 (深淺色共用) */
     --bg-btn-secondary: #ffffff;   /* 「套用」與旁邊的灰色輸入框區隔 */
     --bg-btn-secondary-hover: #fafafa;
     --bg-snap-label: #e8e8e8;
@@ -32,27 +45,30 @@
     --text: #333333;
     --text-secondary: #555555;
     --text-help: #6b6b6b;   /* 欄位下方說明文字:比欄位名稱 (#555) 淡一階拉出層次;對白底仍有 5.3:1 */
-    --text-muted: #777777;
-    --text-faint: #888888;
+    --text-muted: #6b6b6b;
+    --text-faint: #6b6b6b;  /* 頁尾、副標:對頁面底色 4.9:1 (原 #888 只有 3.3:1) */
     --text-on-active: #ffffff;
     --text-on-bigbg: #111111;
 
     --focus-ring: rgba(0, 0, 0, 0.12);
     --shadow-toast: 0 4px 14px rgba(0, 0, 0, 0.15);
 
-    --profit-bg: #d4302a;
+    --profit-bg: #d4302a;   /* 白字 4.9:1 */
     --profit-text: #d4302a;
-    --loss-bg: #1f8f4f;
-    --loss-text: #1f8f4f;
+    --loss-bg: #1b7f46;     /* 白字 5.0:1 (原 #1f8f4f 只有 4.1:1) */
+    --loss-text: #1b7f46;
+    --center-price: #8a5a00; /* 區間試算中心列價格,對淺金底 5.3:1 */
 
     /* 除權息「能拿到多少錢」強調色 — 金色系,獨立於紅綠損益 */
     --money-bg: #fff7e0;
     --money-border: #f59e0b;
     --money-text: #b45309;
 
-    --t-quick: 0.1s;
-    --t-fast: 0.15s;
-    --t-mid: 0.25s;
+    /* 動態:所有轉場共用這三個時長與同一條曲線 */
+    --t-quick: 0.1s;   /* 按壓回饋 */
+    --t-fast: 0.15s;   /* 顏色、外框 */
+    --t-mid: 0.25s;    /* 出現 / 消失、進度條 */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   :root[data-theme="dark"] {
@@ -67,8 +83,10 @@
     --bg-btn-hover: #474747;
     --bg-btn-active: #ffffff;
     --bg-btn-active-hover: #d8d8d8;
-    --bg-primary: #3b82f6;          /* blue-500 — 深色模式略亮以維持對比 */
-    --bg-primary-hover: #2563eb;    /* blue-600 */
+    --bg-primary: #2563eb;          /* blue-600 — 白字 5.2:1 (原 blue-500 只有 3.7:1) */
+    --bg-primary-hover: #1d4ed8;    /* blue-700 */
+    --text-primary: #60a5fa;        /* 藍色文字在深色卡片上 5.3:1 */
+    --focus-outline: #60a5fa;
     --bg-btn-secondary: #454545;
     --bg-btn-secondary-hover: #525252;
     --bg-snap-label: #232323;
@@ -86,7 +104,7 @@
     --text-secondary: #c0c0c0;
     --text-help: #a0a0a0;   /* 比欄位名稱暗一階拉出層次;對卡片背景仍有 5.2:1 */
     --text-muted: #b8b8b8;
-    --text-faint: #888888;
+    --text-faint: #a0a0a0;  /* 對卡片 5.2:1、對頁面 8:1 (原 #888 在卡片上只有 3.8:1) */
     --text-on-active: #111111;
     --text-on-bigbg: #ffffff;
 
@@ -95,6 +113,7 @@
 
     --profit-text: #ff5050;
     --loss-text: #4caf6a;
+    --center-price: #f5c451; /* 深金底上的亮金色 7.7:1 */
 
     --money-bg: #3d3220;
     --money-border: #f59e0b;
@@ -102,17 +121,15 @@
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* hidden 屬性一律隱藏:元件自己的 display:flex / grid 不會把它蓋掉 (JS 只用 hidden 切換顯示) */
+  [hidden] { display: none !important; }
   /* 觸控:去掉預設灰色點擊閃光 (改用各按鈕自己的 :active 回饋),按鈕取消雙擊縮放 */
   html { -webkit-tap-highlight-color: transparent; }
   button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
   input, select { font-family: inherit; }
-  /* 隱藏 number input 原生 spinner (全域;改用滾輪、stepper、套用按鈕) */
-  input[type=number] { -moz-appearance: textfield; }
-  input[type=number]::-webkit-outer-spin-button,
-  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   /* 數字欄位等寬對齊 (tabular figures) */
   .range-table,
-  .snap-target input[type=number],
+  .snap-target input[data-num],
   .result-row .value,
   .version-tag,
   .return-bar-scale,
@@ -174,7 +191,8 @@
     border: 1px solid var(--border);
     background: var(--bg-btn);
     box-shadow: var(--shadow-btn);
-    transition: all var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+                color var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
   }
   /* 共用 hover (buy-entry-remove 例外,自有紅色危險樣式) */
   @media (hover: hover) {
@@ -208,6 +226,34 @@
   @media (hover: hover) {
     .btn-action.primary:hover { background: var(--bg-primary-hover); border-color: var(--bg-primary-hover); }
   }
+  /* 破壞性動作 (確定重置、清除資料):紅底白字,與一般「確定」區隔 */
+  .btn-action.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-bg);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    .btn-action.danger:hover { filter: brightness(0.92); color: #ffffff; border-color: var(--danger-bg); }
+  }
+  /* 文字連結樣式的按鈕 (頁尾「清除此裝置上的資料」) */
+  .link-btn {
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* 鍵盤焦點框:所有按鈕一致、清楚可見 (取代原本對比只有 1.2:1 的淡灰陰影) */
+  button:focus-visible,
+  .popover:focus-visible {
+    outline: 2px solid var(--focus-outline);
+    outline-offset: 2px;
+  }
+  .popover:focus { outline: none; }
+  .popover:focus-visible { outline-offset: -2px; }
 
   /* 主題切換 — 單一循環圖示按鈕 (auto → light → dark → auto)
      圖示由 [data-current-theme] 屬性切換,JS 由 syncThemeButton() 維護 */
@@ -224,7 +270,8 @@
     border-radius: 6px;
     color: var(--text-secondary);
     cursor: pointer;
-    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+                border-color var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
   }
   @media (hover: hover) {
     .theme-cycle-btn:hover {
@@ -259,7 +306,8 @@
     border-radius: 5px;
     font-size: 15px;
     font-weight: 500;
-    transition: background var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+                box-shadow var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
     white-space: nowrap;
   }
   @media (hover: hover) {
@@ -270,7 +318,7 @@
   }
   .mode-toggle button.active {
     background: var(--bg-card);
-    color: var(--bg-primary);          /* 藍字 */
+    color: var(--text-primary);        /* 藍字 (深色模式用較亮的藍,對比 ≥ 4.5:1) */
     font-weight: 700;
     box-shadow: 0 1px 3px var(--focus-ring);
   }
@@ -283,7 +331,7 @@
     bottom: 3px;
     height: 3px;
     border-radius: 2px;
-    background: var(--bg-primary);
+    background: var(--text-primary);
   }
 
   .layout {
@@ -317,7 +365,7 @@
     font-size: 17px;
     font-weight: 500;
     color: var(--text-muted);
-    transition: color var(--t-fast), border-color var(--t-fast);
+    transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
     white-space: nowrap;
   }
   @media (hover: hover) {
@@ -328,7 +376,7 @@
   .card-tabs button.active {
     color: var(--text-strong);
     font-weight: 700;
-    border-bottom-color: var(--bg-primary);
+    border-bottom-color: var(--text-primary);   /* 目前選取 = 藍,與模式切換的底線同色 */
   }
   .tab-content[hidden] { display: none; }
 
@@ -358,12 +406,9 @@
     background: var(--bg-center-row);
   }
   .range-table tbody tr.center td:first-child {
-    color: #b8862e;  /* 比金色文字更飽和一點,確保淺色金色背景下仍清楚 */
+    color: var(--center-price);
     font-weight: 700;
     font-size: 16px;
-  }
-  :root[data-theme="dark"] .range-table tbody tr.center td:first-child {
-    color: #f5c451;  /* 深色金色背景下,亮金色文字較清楚 */
   }
   .range-table td.profit-cell { font-weight: 600; }
   .range-table td.profit-cell.gain { color: var(--profit-text); }
@@ -382,7 +427,9 @@
     padding: 22px;
     border: 1px solid var(--border-soft);
   }
-  .card h2 {
+  /* 卡片標題列:單純標題 (.card > h2) 或「標題 + 齒輪」(.card-title,齒輪靠右) */
+  .card > h2:not(.sr-only),
+  .card-title {
     font-size: 18px;
     margin-bottom: 18px;
     color: var(--text-strong);
@@ -393,7 +440,10 @@
     padding-bottom: 10px;
     border-bottom: 2px solid var(--border-strong);
   }
+  .card-title h2 { font-size: inherit; font-weight: inherit; }
+  .card-title .popover-host { margin-left: auto; }
   .field { margin-bottom: 14px; }
+  .row > .field { margin-bottom: 0; }   /* 兩欄並排時由 .row 自己留下方間距 */
   .field label {
     display: block;
     font-size: 15px;
@@ -408,7 +458,7 @@
     border-radius: 2px;
     font-size: 18px;
     background: var(--bg-input);
-    transition: all var(--t-fast);
+    transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
     color: var(--text-strong);
   }
   .field input:focus, .field select:focus {
@@ -447,6 +497,12 @@
     .snap-action:hover { background: var(--bg-btn-hover); }
   }
   .snap-action:active { background: var(--bg-input); }
+  /* 停用 (做空多筆回補時) */
+  .snap-action:disabled,
+  .snap-target button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 
   /* 複合控制元件 wrapper (snap-target、number-stepper) 共用樣式 */
   .snap-target,
@@ -455,7 +511,7 @@
     align-items: stretch;
     border: 1px solid var(--border);
     border-radius: 2px;
-    transition: border-color var(--t-fast), box-shadow var(--t-fast);
+    transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
   }
   @media (hover: hover) {
     .snap-target:hover,
@@ -481,7 +537,7 @@
     background: var(--bg-snap-label);
     white-space: nowrap;
   }
-  .snap-target input[type=number] {
+  .snap-target input[data-num] {
     flex: 1;
     min-width: 0;
     width: 0;          /* 從 0 起算讓 flex 撐大;auto 會用 input.size 內在寬度撐爆父層 min-content */
@@ -492,7 +548,7 @@
     color: var(--text-strong);
     padding: 0 4px;
   }
-  .snap-target input[type=number]:focus { outline: none; box-shadow: none; }
+  .snap-target input[data-num]:focus { outline: none; box-shadow: none; }
   .snap-target .snap-pct {
     display: flex;
     align-items: center;
@@ -509,7 +565,7 @@
     color: var(--text-strong);
     font-size: 14px;
     font-weight: 500;
-    transition: background var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease);
     white-space: nowrap;
   }
   @media (hover: hover) {
@@ -628,7 +684,7 @@
     padding: 12px 14px;
     margin-bottom: 10px;
     background: var(--bg-input);
-    transition: border-color var(--t-mid), background var(--t-mid);
+    transition: border-color var(--t-mid) var(--ease), background-color var(--t-mid) var(--ease);
   }
   .tax-method:last-child { margin-bottom: 0; }
   .tax-method.recommended {
@@ -674,6 +730,10 @@
     margin-top: 4px;
     line-height: 1.6;
   }
+  /* 說明文字與頁尾同一套換行規則:只在標點與空白處斷開,太長才退回任意位置 */
+  .help { word-break: keep-all; overflow-wrap: anywhere; }
+  .help.range-help { margin-top: 12px; line-height: 1.7; }   /* 區間試算表下方說明 */
+  .help.section-note { margin-top: 8px; }                     /* 結果區塊下方的 ※ 附註 */
   .btn-group {
     display: flex;
     gap: 6px;
@@ -693,18 +753,55 @@
     color: var(--text-on-active);
     border-color: var(--bg-btn-active);
   }
+  /* 按鈕內的括號說明 (例:做多「（買低賣高）」):點擊穿透到按鈕本身 (事件處理以按鈕為目標);
+     窄螢幕時整段換到第二行、字小一號,不會從括號中間斷開 */
+  .btn-sub { pointer-events: none; }
+  @media (max-width: 480px) {
+    .btn-group .btn-sub { display: block; font-size: 12px; line-height: 1.3; }
+    /* 證交稅率四顆並排最窄:詞不從中間斷開 (「一般股票」不會變成「一般股／票」),左右內距縮小讓出空間 */
+    #productTypeGroup button { word-break: keep-all; padding-left: 4px; padding-right: 4px; }
+  }
+  @media (max-width: 359px) {
+    #productTypeGroup button { font-size: 13px; }
+  }
   .footer-note {
     text-align: center;
     color: var(--text-faint);
     font-size: 12px;
     margin-top: 18px;
     line-height: 1.8;
+    /* 窄螢幕換行只在標點 (，；、) 與空白處斷開,不會把詞從中間折斷 (例如「實際損/益」);
+       萬一一段沒有標點的文字比畫面還寬,才退回任意位置換行,不會超出畫面 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  /* 頁尾最下方:版本與離線狀態,置中上下排列的小膠囊 */
+  .footer-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
   }
   .version-tag {
-    display: block;
-    margin-top: 10px;
-    font-size: 10px;
-    opacity: 0.55;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--bg-highlight);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
+  /* 狀態點用「提示」藍 (綠色在本工具代表虧損,見顏色語意) */
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-primary);
   }
 
   .toast {
@@ -718,7 +815,7 @@
     max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
     text-align: center;
     text-wrap: balance;
-    background: var(--loss-bg);
+    background: var(--bg-primary);   /* 一般提示 = 藍 (綠色在本工具代表虧損,不用在提示上) */
     color: #fff;
     padding: 10px 22px;
     border-radius: 4px;
@@ -726,7 +823,7 @@
     font-weight: 500;
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--t-mid), transform var(--t-mid);
+    transition: opacity var(--t-mid) var(--ease), transform var(--t-mid) var(--ease);
     z-index: 1000;
     box-shadow: var(--shadow-toast);
   }
@@ -734,7 +831,24 @@
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
-  .toast.err { background: var(--profit-bg); }
+  .toast.warn { background: var(--warn-bg); }   /* 需要留意:數值被自動調整、未換算… */
+  .toast.err  { background: var(--danger-bg); } /* 錯誤:無法計算、無法複製… */
+  /* 附動作按鈕 (復原、重新整理) 時才可以點 */
+  .toast.has-action.show { pointer-events: auto; }
+  .toast.has-action { display: flex; align-items: center; gap: 14px; padding-right: 8px; text-align: left; }
+  .toast-action {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 4px;
+    background: transparent;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .toast-action:focus-visible { outline-color: #ffffff; }
+  @media (pointer: coarse) { .toast-action { min-height: 44px; } }
 
   /* 區間試算範圍切換 (inline 小型 btn-group) */
   .range-controls {
@@ -783,12 +897,21 @@
     opacity: 0.5;
     z-index: 1;
   }
+  /* 填充條固定在右半邊,以 scaleX 伸縮 (負值以中線為軸翻到左邊);只動 transform,不觸發 layout */
   .return-bar-fill {
     position: absolute;
     top: 0;
     bottom: 0;
+    left: 50%;
+    width: 50%;
+    transform-origin: left center;
+    transform: scaleX(0);
     background: var(--profit-bg);
-    transition: left var(--t-mid) ease, right var(--t-mid) ease, background var(--t-mid);
+  }
+  /* 第一次畫面完成後 (motion-ready) 才有轉場,載入時不會從 0 慢慢長出來 */
+  .motion-ready .return-bar-fill,
+  .motion-ready .mobile-result-bar-fill {
+    transition: transform var(--t-mid) var(--ease), background-color var(--t-mid) var(--ease);
   }
   .return-bar-fill.loss { background: var(--loss-bg); }
   .return-bar-scale {
@@ -812,15 +935,15 @@
       transparent 4px
     );
   }
-  .return-bar.overflow-pos .return-bar-fill::after { right: 0; }
-  .return-bar.overflow-neg .return-bar-fill::after { left: 0; }
+  /* 條紋放在填充條的末端:負值時整條翻轉,right:0 剛好落在最左端 */
+  .return-bar.overflow .return-bar-fill::after { right: 0; }
 
   /* 輸入驗證錯誤/警示樣式 */
   :root {
     --err-color: #d4302a;
     --err-shadow: rgba(212, 48, 42, 0.15);
-    --warn-color: #d97706;
-    --warn-shadow: rgba(217, 119, 6, 0.15);
+    --warn-color: #b45309;   /* amber-700:對白底 5.0:1 (原 #d97706 只有 3.2:1) */
+    --warn-shadow: rgba(180, 83, 9, 0.15);
   }
   :root[data-theme="dark"] {
     --err-color: #ff5050;
@@ -855,7 +978,8 @@
     display: none;
   }
   /* 法規到期等提醒 (例如現股當沖減半已過期) — 用警示色,與一般說明區隔 */
-  .help.field-warn-note { color: var(--warn-color); font-weight: 500; }
+  .help.field-warn-note { color: var(--warn-color); font-weight: 500; }   /* 需要留意 (橘) */
+  .help.field-info-note { color: var(--text-primary); font-weight: 500; } /* 提示說明 (藍) */
   .field.has-error .field-error {
     display: block;
     color: var(--err-color);
@@ -870,7 +994,7 @@
     width: 100%;
     background: var(--bg-input);
   }
-  .number-stepper input[type=number] {
+  .number-stepper input[data-num] {
     flex: 1;
     min-width: 0;
     width: 0;          /* 從 0 起算讓 flex 撐大;auto 會用 input.size 內在寬度撐爆父層 min-content */
@@ -879,7 +1003,7 @@
     border-radius: 0;
     padding: 10px 12px;
   }
-  .number-stepper input[type=number]:focus {
+  .number-stepper input[data-num]:focus {
     outline: none;
     box-shadow: none;
     border-color: transparent;
@@ -898,7 +1022,7 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;   /* iOS 長按不跳出放大鏡 / 選單 */
     touch-action: manipulation;
-    transition: background var(--t-quick), color var(--t-quick);
+    transition: background-color var(--t-quick) var(--ease), color var(--t-quick) var(--ease);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -914,10 +1038,7 @@
     background: var(--bg-highlight);
     color: var(--text-strong);
   }
-  .stepper-btn:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 2px var(--focus-ring);
-  }
+  .stepper-btn:focus-visible { outline-offset: -2px; }   /* 焦點框畫在按鈕內側,不被外框裁掉 */
   .stepper-btn[data-step="dec"]::before { content: '−'; }
   .stepper-btn[data-step="inc"]::before { content: '+'; }
 
@@ -954,7 +1075,7 @@
     flex: 1 1 130px;
     min-width: 110px;
   }
-  .buy-entry .number-stepper input[type=number] {
+  .buy-entry .number-stepper input[data-num] {
     padding: 8px 10px;
     font-size: 16px;
   }
@@ -1036,7 +1157,8 @@
     border-radius: 4px;
     font-size: 14px;
     font-weight: 500;
-    transition: all var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+                color var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
   }
   @media (hover: hover) {
     .add-entry-btn:hover:not(:disabled) {
@@ -1149,15 +1271,12 @@
     justify-content: center;
     border: 1px solid transparent;
     color: var(--text-secondary);
-    transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+    transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+                color var(--t-fast) var(--ease), transform var(--t-quick) var(--ease);
   }
   .gear-btn[aria-expanded="true"] { border-color: var(--border); }
   @media (hover: hover) {
     .gear-btn:hover { border-color: var(--border); }
-  }
-  .gear-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--focus-ring);
   }
   .gear-btn svg { width: 18px; height: 18px; display: block; }
 
@@ -1346,8 +1465,18 @@
     color: var(--text-secondary);
     line-height: 1.6;
   }
+  /* 說明文字裡的換行 (\n) 照實顯示:一句說明 + 一行項目清單 */
+  .confirm-dialog-text { white-space: pre-line; }
+  /* 附註兩句各占一行,不會在窄螢幕上從句子中間接著斷行 */
+  .confirm-dialog-note > span,
+  .confirm-dialog-warn { display: block; }
   .confirm-dialog-warn {
-    margin-left: 4px;
+    margin-top: 4px;
+    font-weight: 600;
+    color: var(--text-primary);   /* 提示 (藍):例如重置後可以復原 */
+  }
+  /* 真的無法復原時 (清除資料) 才用警示紅 */
+  .confirm-dialog-warn.is-danger {
     font-weight: 700;
     color: var(--err-color);
   }
@@ -1440,17 +1569,29 @@
       border-top: 1px solid var(--border);
       box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.1);
       padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      transition: opacity var(--t-mid) ease, transform var(--t-mid) ease;
+      /* 隱藏時 visibility 等滑出動畫結束才切換 (之後不能用 Tab 停在上面);出現時立刻可見 */
+      transition: opacity var(--t-mid) var(--ease), transform var(--t-mid) var(--ease),
+                  visibility 0s linear 0s;
     }
     .mobile-result-bar.hidden-by-scroll {
       opacity: 0;
       transform: translateY(100%);
       pointer-events: none;
+      visibility: hidden;
+      transition: opacity var(--t-mid) var(--ease), transform var(--t-mid) var(--ease),
+                  visibility 0s linear var(--t-mid);
     }
     /* 輸入中 (鍵盤彈出) 直接移除:iOS 開鍵盤時 fixed 底部元素可能飄到畫面中間,
        transform 推下去不夠,改 display:none */
     .mobile-result-bar.hidden-by-focus {
       display: none;
+    }
+    /* 收起鍵盤、底部列重新出現時,與捲動隱藏用同一段滑入動畫,不會突然冒出來 */
+    @starting-style {
+      .mobile-result-bar:not(.hidden-by-scroll) {
+        opacity: 0;
+        transform: translateY(100%);
+      }
     }
     /* 除權息模式:顯示「實領現金 + 總殖利率」,不顯示損益進度條 */
     .mobile-result-bar.mode-dividend .mobile-result-bar-track { display: none; }
@@ -1515,8 +1656,11 @@
       position: absolute;
       top: 0;
       bottom: 0;
+      left: 50%;
+      width: 50%;
+      transform-origin: left center;
+      transform: scaleX(0);
       background: var(--profit-bg);
-      transition: left var(--t-mid), right var(--t-mid), background var(--t-mid);
     }
     .mobile-result-bar-fill.loss { background: var(--loss-bg); }
     .mobile-result-bar-cta {
@@ -1568,9 +1712,33 @@
     }
   }
 
-  /* 極窄螢幕 (< 360px) 才把兩欄輸入改單欄 */
+  /* 極窄螢幕 (< 360px,例如 iPhone SE、放大顯示):兩欄輸入改單欄;
+     底部結果列拿掉「詳情 →」、字級縮小,大金額也放得下,不會超出畫面 */
   @media (max-width: 359px) {
     .row { grid-template-columns: 1fr; }
+    .mobile-result-bar-tap { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    .mobile-result-bar-cta { display: none; }
+    .mobile-result-bar-profit { font-size: 16px; }
+    .mobile-result-bar-return { font-size: 14px; }
+  }
+
+  /* 切換主題的瞬間暫停所有轉場 (app.js 加上 theme-switching,下一個畫面再移除):
+     否則有轉場的按鈕慢慢變色、沒轉場的卡片立刻變,看起來像閃一下 */
+  .theme-switching *,
+  .theme-switching *::before,
+  .theme-switching *::after { transition: none !important; }
+
+  /* 系統「減少動態效果」:關掉所有轉場與滑動,只保留瞬間切換 */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .btn-action:active, .btn-group button:active, .mode-toggle button:active,
+    .card-tabs button:active, .theme-cycle-btn:active, .gear-btn:active,
+    .popover-close:active, .add-entry-btn:active, .buy-entry-remove:active,
+    .snap-action:active { transform: none; }
   }
 
   /* 手機橫向 (高度很矮,例如 iPhone 17 橫向 874×402):頁首壓到最小,把高度留給輸入與結果 */
